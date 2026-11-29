@@ -14,7 +14,7 @@ import os
 import shutil
 import time
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from kiro_crew import platform_compat
 from kiro_crew.agent_sdk.backends import (
@@ -1433,6 +1433,9 @@ class LLMPool:
     # fresh, ``_create_worker`` refuses without spawning (SPEC_REFUSAL_COOLDOWN_SECS).
     # Class-level so a pool built without ``__init__`` still has it.
     _spec_refusal: Optional[tuple[float, KnowledgeSpecUnconfirmed]] = None
+    # Asked first for every worker; None keeps the harness path. Only the extraction
+    # pool passes one (llm_pool_endpoint.endpoint_worker_factory).
+    _worker_factory: Optional[Callable[[], Awaitable[Optional["Worker"]]]] = None
 
     def __init__(
         self,
@@ -1443,8 +1446,10 @@ class LLMPool:
         fallback_effort: str = "",
         config_pool_size_key: Optional[str] = None,
         sessions: Optional[Callable[[], Any]] = None,
+        worker_factory: Optional[Callable[[], Awaitable[Optional["Worker"]]]] = None,
     ):
         self._pool_size = pool_size
+        self._worker_factory = worker_factory
         # Returns the gateway's session manager (or None). Read per worker, so a
         # pool built before the manager exists still finds it. Without it a backend
         # the pool cannot spawn a client for falls back as before.
@@ -1643,6 +1648,10 @@ class LLMPool:
         Off the loop because the read stats and may re-parse ``config.json``,
         the same reason ``start`` offloads its own read.
         """
+        made = await self._worker_factory() if self._worker_factory is not None else None
+        if made is not None:
+            await made.start()
+            return made
         refused = self._spec_refusal
         if refused is not None:
             if time.monotonic() - refused[0] < SPEC_REFUSAL_COOLDOWN_SECS:

@@ -4316,7 +4316,11 @@
         "embed_rate_limit": 120,
         "extraction_model": "",
         "extraction_pool_size": 3,
-        "extraction_effort": ""
+        "extraction_effort": "",
+        "extraction_provider": "",
+        "extraction_endpoint_model": "",
+        "extraction_endpoint_timeout_secs": 120,
+        "extraction_endpoint_allow_remote": false
       }
     },
     {
@@ -4583,6 +4587,65 @@
       ],
       "defaultValue": "",
       "requiresRestart": true
+    },
+    {
+      "path": "knowledge.extraction_provider",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "label": "Extraction Provider",
+      "help": "Where document extraction runs. Empty runs it on the agent harness, as chats do. 'openai_compatible' sends each chunk to the OpenAI-compatible server whose address you store in the secrets vault as OPENAI_EXTRACTION_BASE_URL (and an optional OPENAI_EXTRACTION_API_KEY), and never to a harness: a chunk that server cannot take fails the ingest instead. The address is not a setting because this file is writable by the agent. Any other value refuses extraction.",
+      "hasChildren": false,
+      "enumValues": [
+        "",
+        "openai_compatible"
+      ],
+      "defaultValue": ""
+    },
+    {
+      "path": "knowledge.extraction_endpoint_model",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "label": "Extraction Endpoint Model",
+      "help": "The model id the openai_compatible extraction provider requests, as the server names it. No default: extraction is refused until it is set.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": ""
+    },
+    {
+      "path": "knowledge.extraction_endpoint_timeout_secs",
+      "kind": "core",
+      "type": "integer",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "label": "Extraction Endpoint Timeout (s)",
+      "help": "Longest one request to the openai_compatible extraction server may take, 10-600. A request that runs out fails the ingest; the rest of its batch is not sent.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": 120
+    },
+    {
+      "path": "knowledge.extraction_endpoint_allow_remote",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "label": "Allow Remote Extraction Server",
+      "help": "Permit an extraction server address that is not loopback. Document text then leaves this machine, so it is off by default and the address must use https://.",
+      "hasChildren": false,
+      "enumValues": null,
+      "defaultValue": false
     },
     {
       "path": "skills",

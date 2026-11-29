@@ -261,6 +261,7 @@ if TYPE_CHECKING:  # names it serves from outside the family, from their homes
     from kiro_crew.knowledge.kiroignore import MAX_RULES  # noqa: F401
     from kiro_crew.knowledge.llm_pool import DEFAULT_EXTRACTION_EFFORT  # noqa: F401
     from kiro_crew.knowledge.llm_pool import LLMPool  # noqa: F401
+    from kiro_crew.knowledge.llm_pool_endpoint import endpoint_worker_factory  # noqa: F401
     from kiro_crew.knowledge.readers import FileReader  # noqa: F401
     from kiro_crew.knowledge.retrieval import HybridRetriever  # noqa: F401
     from kiro_crew.knowledge.retrieval import vector_leg  # noqa: F401

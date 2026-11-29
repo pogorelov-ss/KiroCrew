@@ -75,6 +75,7 @@ from kiro_crew.config.memory_sections import (
     _coerce_embedding_provider,
     _read_auto_add_documents,
     dream_mode_from,
+    extraction_endpoint_timeout,
     extraction_instructions_from,
     fact_origin_gate_mode_from,
     inject_lessons_per_turn_mode_from,
@@ -492,6 +493,14 @@ def _build_knowledge_config(knowledge_data: dict) -> KnowledgeConfig:
             unclamped=_safe_nonnegative_int,
         ),
         extraction_effort=coerce_effort(section.get("extraction_effort")),
+        # Kept as stored, not coerced: the pool refuses an unknown value rather than
+        # reading it as the harness default.
+        extraction_provider=str(section.get("extraction_provider")).strip(),
+        extraction_endpoint_model=str(section.get("extraction_endpoint_model")).strip(),
+        extraction_endpoint_timeout_secs=extraction_endpoint_timeout(
+            section.get("extraction_endpoint_timeout_secs")
+        ),
+        extraction_endpoint_allow_remote=section.get("extraction_endpoint_allow_remote") is True,
     )
 
 
