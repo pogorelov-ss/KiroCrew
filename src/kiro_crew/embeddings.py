@@ -205,12 +205,9 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         OllamaSettings,
         _auth_settings,
         _AuthSettings,
-        _build_opener,
         _finite_vector,
         _host_header,
-        _is_loopback_host,
         _raw_str,
-        _RefuseRedirects,
         _SigningError,
         _SigV4Signer,
         _tls_available,
@@ -410,6 +407,9 @@ if TYPE_CHECKING:  # names it serves from outside the family, from their homes
         rest_if_idle,
         wake_embedder,
     )
+    from kiro_crew.local_endpoint_http import RefuseRedirects as _RefuseRedirects  # noqa: F401
+    from kiro_crew.local_endpoint_http import build_opener as _build_opener  # noqa: F401
+    from kiro_crew.local_endpoint_http import is_loopback_host as _is_loopback_host  # noqa: F401
     from kiro_crew.metrics.provider import (  # noqa: F401
         get_recorder,
     )
