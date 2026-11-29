@@ -14,7 +14,7 @@ import os
 import shutil
 import time
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from kiro_crew import platform_compat
 from kiro_crew.agent_sdk.backends import (
@@ -1452,6 +1452,7 @@ class LLMPool:
     # fresh, ``_create_worker`` refuses without spawning (SPEC_REFUSAL_COOLDOWN_SECS).
     # Class-level so a pool built without ``__init__`` still has it.
     _spec_refusal: Optional[tuple[float, KnowledgeSpecUnconfirmed]] = None
+    _worker_factory: Optional[Callable[[], Awaitable[Optional["Worker"]]]] = None
 
     def __init__(
         self,
@@ -1463,8 +1464,10 @@ class LLMPool:
         config_pool_size_key: Optional[str] = None,
         sessions: Optional[Callable[[], Any]] = None,
         backend_key: Optional[str] = None,
+        worker_factory: Optional[Callable[[], Awaitable[Optional["Worker"]]]] = None,
     ):
         self._pool_size = pool_size
+        self._worker_factory = worker_factory
         # Extraction binds ``backend_key="extraction_backend"``; a pool without it
         # reads agent.acp_backend only. ``_running_pick`` is what its workers run.
         self._backend_key = backend_key
@@ -1671,6 +1674,8 @@ class LLMPool:
         Off the loop because the read stats and may re-parse ``config.json``,
         the same reason ``start`` offloads its own read.
         """
+        if self._worker_factory is not None and (made := await self._worker_factory()):
+            return made  # llm_pool_endpoint.started_endpoint_worker: started, no harness
         refused = self._spec_refusal
         if refused is not None:
             if time.monotonic() - refused[0] < SPEC_REFUSAL_COOLDOWN_SECS:

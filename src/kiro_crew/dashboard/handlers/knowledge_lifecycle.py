@@ -67,6 +67,7 @@ from kiro_crew.knowledge.embedder import create_embedder_from_config
 from kiro_crew.knowledge.extractor import EntityExtractor
 from kiro_crew.knowledge.ingestion import IngestionPipeline, reclaim_interrupted_ingest_jobs
 from kiro_crew.knowledge.llm_pool import DEFAULT_EXTRACTION_EFFORT, LLMPool
+from kiro_crew.knowledge.llm_pool_endpoint import started_endpoint_worker
 from kiro_crew.knowledge.readers import FileReader
 from kiro_crew.knowledge.sync import SyncScheduler
 from kiro_crew.knowledge.watcher import KnowledgeWatcher
@@ -319,6 +320,8 @@ def setup_knowledge_routes(app: web.Application) -> None:
             sessions=lambda: getattr(app["state"], "sessions", None),
             # This pool's own harness pick (knowledge.extraction_backend).
             backend_key="extraction_backend",
+            # knowledge.extraction_provider: an OpenAI-compatible server, never a harness.
+            worker_factory=started_endpoint_worker,
         )
         embedder = _create_embedder(app)
         pipeline = IngestionPipeline(
