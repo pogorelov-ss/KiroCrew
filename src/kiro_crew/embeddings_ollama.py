@@ -20,7 +20,6 @@ configured endpoint.
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
 import math
@@ -29,8 +28,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from http.client import HTTPMessage
-from typing import IO, Any, Callable
+from typing import Any, Callable
 
 from kiro_crew.config.memory_sections import OLLAMA_DEFAULT_URL, OLLAMA_HTTP_PROVIDER
 from kiro_crew.embeddings_llama import EmbeddingBackend
@@ -41,6 +39,11 @@ from kiro_crew.embeddings_settings import (
     _read_memory_config,
     embedding_work,
 )
+
+# Re-exported: the embeddings facade and its tests import it from this module.
+from kiro_crew.local_endpoint_http import RefuseRedirects as _RefuseRedirects  # noqa: F401
+from kiro_crew.local_endpoint_http import build_opener as _build_opener
+from kiro_crew.local_endpoint_http import is_loopback_host as _is_loopback_host
 
 logger = logging.getLogger("kiro_crew.embeddings")
 
@@ -66,15 +69,6 @@ class OllamaSettings:
     model: str
     dim: int
     error: str = ""
-
-
-def _is_loopback_host(host: str) -> bool:
-    if host.lower() == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
 
 
 def _url_error(url: str, allow_remote: bool, *, check_egress: bool = True) -> str:
@@ -156,29 +150,6 @@ def ollama_backend_selected(memory: "dict | None" = None) -> bool:
     """True when the raw ``memory`` section (default: the config's) selects this backend."""
     memory = _read_memory_config() if memory is None else memory
     return memory.get("embedding_provider") == OLLAMA_HTTP_PROVIDER
-
-
-class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
-    """Turn every redirect into an error so a request never leaves the configured URL."""
-
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: IO[bytes],
-        code: int,
-        msg: str,
-        headers: HTTPMessage,
-        newurl: str,
-    ) -> "urllib.request.Request | None":
-        return None
-
-
-def _build_opener(url: str) -> urllib.request.OpenerDirector:
-    handlers: list[Any] = [_RefuseRedirects()]
-    if _is_loopback_host(urllib.parse.urlsplit(url).hostname or ""):
-        # A proxy from the environment would carry loopback-bound text off the host.
-        handlers.append(urllib.request.ProxyHandler({}))
-    return urllib.request.build_opener(*handlers)
 
 
 def _finite_vector(value: object, dim: int) -> "list[float] | None":

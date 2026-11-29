@@ -78,7 +78,14 @@ results were used.
 keeps them in sync; `knowledge.auto_add_documents` (default `false`) lets the
 agent add documents it reads. `knowledge.extraction_pool_size` sets how many model workers extract entities at
 once (default 3, 1–10; the workers are released after five idle minutes, and a
-new size applies the next time the pool starts from idle). The embedding model can be
+new size applies the next time the pool starts from idle). With
+`knowledge.extraction_provider` set to `"openai_compatible"`, extraction runs on an
+OpenAI-compatible server you run (Lemonade, llama.cpp, vLLM) instead of the agent harness:
+store its address under Settings > Secrets as `OPENAI_EXTRACTION_BASE_URL` (for example
+`http://localhost:13305/api/v1`), set `knowledge.extraction_endpoint_model`, and nothing
+is sent to a harness or a cloud model. If that server is down or refuses a request, the
+document is not added, and adding it again (or Retry on a watched folder) extracts it in
+full. The embedding model can be
 pointed elsewhere with `KIROCREW_EMBED_MODEL_URL` or `KIROCREW_EMBED_MODEL_PATH`.
 
 For how the graph itself is built and stored, see the contributor spec
