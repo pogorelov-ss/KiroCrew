@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
+from kiro_crew.knowledge.extraction_endpoint import EXTRACTION_RESPONSE_FORMAT, structured_reply
 from kiro_crew.llm_helpers import _extract_json_of_type
 
 if TYPE_CHECKING:
@@ -153,7 +154,8 @@ class EntityExtractor:
                 begin_marker=f"<<<BEGIN_UNTRUSTED_CHUNK_{nonce}>>>",
                 end_marker=f"<<<END_UNTRUSTED_CHUNK_{nonce}>>>",
             )
-            response = await self._pool.send(prompt, timeout=EXTRACTION_TIMEOUT)
+            with structured_reply(EXTRACTION_RESPONSE_FORMAT):
+                response = await self._pool.send(prompt, timeout=EXTRACTION_TIMEOUT)
         except Exception as exc:
             if _fails_the_ingest(exc):
                 raise
@@ -193,7 +195,9 @@ class EntityExtractor:
                 )
             )
         try:
-            responses = await self._pool.send_batch(prompts, timeout=EXTRACTION_TIMEOUT)
+            # An endpoint worker sends the capped schema; a harness worker ignores it.
+            with structured_reply(EXTRACTION_RESPONSE_FORMAT):
+                responses = await self._pool.send_batch(prompts, timeout=EXTRACTION_TIMEOUT)
         except Exception as exc:
             if _fails_the_ingest(exc):
                 raise

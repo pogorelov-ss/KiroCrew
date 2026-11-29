@@ -168,6 +168,8 @@ READONLY_REASONS: dict[str, str] = {
     # default chain or memory.ollama_aws_profile resolves; `kirocrew config set`
     # writes it.
     "memory.ollama_auth": WHY_SIGN_IN,
+    # Lets document text leave this machine for a remote extraction server.
+    "knowledge.extraction_endpoint_allow_remote": WHY_SHARE,
     # On, each turn's spans go to the collector the config or the gateway's
     # environment names (tracing/otlp.py:206-237); this route refuses the same
     # for telemetry.enabled (core_config_patch.py:664-690).
