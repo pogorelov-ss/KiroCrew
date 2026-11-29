@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
-from kiro_crew.config.fields import _meta, field_default
+from kiro_crew.config.fields import _meta, _safe_int, field_default
 from kiro_crew.effort import EFFORT_LEVELS
 
 logger = logging.getLogger("kiro_crew.config.loader")
@@ -65,6 +65,17 @@ DREAM_MODES = ("off", "propose")
 #: ``memory.embedding_provider`` values. ``ollama_http`` selects the Ollama server
 #: backend in :mod:`kiro_crew.embeddings_ollama`.
 OLLAMA_HTTP_PROVIDER = "ollama_http"
+
+#: ``knowledge.extraction_provider`` value that runs extraction on an OpenAI-compatible
+#: server (:mod:`kiro_crew.knowledge.llm_pool_endpoint`). Empty keeps the harness.
+EXTRACTION_PROVIDER_OPENAI_COMPATIBLE = "openai_compatible"
+#: The owner-written vault entries holding that server's address and optional key.
+EXTRACTION_ENDPOINT_VAULT_BASE_URL = "OPENAI_EXTRACTION_BASE_URL"
+EXTRACTION_ENDPOINT_VAULT_API_KEY = "OPENAI_EXTRACTION_API_KEY"
+#: Load-only bounds of ``knowledge.extraction_endpoint_timeout_secs``.
+EXTRACTION_ENDPOINT_TIMEOUT_SECS_DEFAULT = 120
+EXTRACTION_ENDPOINT_TIMEOUT_SECS_MIN = 10
+EXTRACTION_ENDPOINT_TIMEOUT_SECS_MAX = 600
 EMBEDDING_PROVIDERS = ("llama_cpp", OLLAMA_HTTP_PROVIDER)
 OLLAMA_DEFAULT_URL = "http://127.0.0.1:11434"
 
@@ -1192,6 +1203,60 @@ class KnowledgeConfig:
             enum=["", *EFFORT_LEVELS],
             restart=True,
         ),
+    )
+    extraction_provider: str = field(
+        default="",
+        metadata=_meta(
+            "Extraction Provider",
+            "Where document extraction runs. Empty runs it on the agent harness, as "
+            "chats do. 'openai_compatible' sends each chunk to the OpenAI-compatible "
+            "server whose address you store in the secrets vault as "
+            f"{EXTRACTION_ENDPOINT_VAULT_BASE_URL} (and an optional "
+            f"{EXTRACTION_ENDPOINT_VAULT_API_KEY}), and never to a harness: a chunk that "
+            "server cannot take fails the ingest instead. The address is not a setting "
+            "because this file is writable by the agent. Any other value refuses "
+            "extraction.",
+            enum=["", EXTRACTION_PROVIDER_OPENAI_COMPATIBLE],
+        ),
+    )
+    extraction_endpoint_model: str = field(
+        default="",
+        metadata=_meta(
+            "Extraction Endpoint Model",
+            "The model id the openai_compatible extraction provider requests, as the "
+            "server names it. No default: extraction is refused until it is set.",
+        ),
+    )
+    extraction_endpoint_timeout_secs: int = field(
+        default=EXTRACTION_ENDPOINT_TIMEOUT_SECS_DEFAULT,
+        metadata=_meta(
+            "Extraction Endpoint Timeout (s)",
+            "Longest one request to the openai_compatible extraction server may take, "
+            f"{EXTRACTION_ENDPOINT_TIMEOUT_SECS_MIN}-{EXTRACTION_ENDPOINT_TIMEOUT_SECS_MAX}. "
+            "A request that runs out fails the ingest; the rest of its batch is not sent.",
+        ),
+    )
+    extraction_endpoint_allow_remote: bool = field(
+        default=False,
+        metadata=_meta(
+            "Allow Remote Extraction Server",
+            "Permit an extraction server address that is not loopback. Document text "
+            "then leaves this machine, so it is off by default and the address must "
+            "use https://.",
+        ),
+    )
+
+
+def extraction_endpoint_timeout(raw: object) -> int:
+    """``knowledge.extraction_endpoint_timeout_secs`` clamped to its bounds.
+
+    The one rule the loader and the extraction pool (which reads raw config) share.
+    """
+    return _safe_int(
+        raw,
+        EXTRACTION_ENDPOINT_TIMEOUT_SECS_DEFAULT,
+        EXTRACTION_ENDPOINT_TIMEOUT_SECS_MIN,
+        EXTRACTION_ENDPOINT_TIMEOUT_SECS_MAX,
     )
 
 

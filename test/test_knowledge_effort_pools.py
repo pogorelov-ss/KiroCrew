@@ -40,8 +40,10 @@ class _FakePool:
         fallback_effort: str = "",
         config_pool_size_key: str | None = None,
         sessions=None,
+        worker_factory=None,
     ) -> None:
         self.pool_size = pool_size
+        self.worker_factory = worker_factory
         self.sessions = sessions
         self.effort = effort
         self.effort_key = effort_key
@@ -143,6 +145,10 @@ class TestKnowledgePoolSetup:
         assert extraction.config_pool_size_key == "extraction_pool_size"
         # The pool reaches the gateway's session manager, so KAS can run extraction.
         assert extraction.sessions() is session_manager
+        # Only the extraction pool asks the OpenAI-compatible provider for its workers.
+        from kiro_crew.knowledge.llm_pool_endpoint import endpoint_worker_factory
+
+        assert extraction.worker_factory is endpoint_worker_factory
         assert extractor_calls[0]["pool"] is extraction
         assert app["knowledge_extraction_pool"] is extraction
         assert "knowledge_fetch_pool" not in app
