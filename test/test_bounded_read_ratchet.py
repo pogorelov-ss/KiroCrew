@@ -69,6 +69,7 @@ _RESPONSE_READS: dict[str, int] = {
     "decisions/impl_sagemaker.py": 1,
     "embeddings_ollama.py": 1,
     "feature_videos_manifest.py": 1,
+    "knowledge/llm_pool_endpoint.py": 1,
     "monitoring/bitbucket_pull_request.py": 1,
     "platform/enterprise_policy_fetch.py": 1,
     "platform/policy_distribution_source.py": 1,
