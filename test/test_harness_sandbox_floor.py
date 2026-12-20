@@ -222,3 +222,47 @@ def _off_config(monkeypatch: pytest.MonkeyPatch, floors: dict) -> KiroCrewConfig
     cfg.agent.harness_sandbox = dict(floors)
     monkeypatch.setattr(KiroCrewConfig, "load", classmethod(lambda cls: cfg))
     return cfg
+
+
+# ``KIROCREW_ALLOW_UNMASKED_HARNESSES`` (localai patch): an operator opt-in that lets the
+# named enforced harnesses start while their credential mask is not applied, for a host
+# whose agents hold sudo anyway. Only the named harnesses, and only the mask floor.
+
+
+def test_the_unmasked_opt_in_lets_the_named_harness_start_with_sandbox_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _pin_host(monkeypatch, backend="namespace")
+    monkeypatch.setenv(gate.UNMASKED_HARNESSES_ENV, f" kiro , {ACP_BACKEND_OPENCODE} ")
+    assert gate.sandbox_floor_refusal(ACP_BACKEND_OPENCODE, "off") == ""
+    gate.enforce_sandbox_floor(ACP_BACKEND_OPENCODE, "off")
+
+
+def test_the_unmasked_opt_in_does_not_cover_a_harness_it_does_not_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _pin_host(monkeypatch, backend="namespace")
+    monkeypatch.setenv(gate.UNMASKED_HARNESSES_ENV, "some-other-harness")
+    assert gate.sandbox_floor_refusal(ACP_BACKEND_OPENCODE, "off")
+    with pytest.raises(gate.ToolGateUnroutable):
+        gate.enforce_sandbox_floor(ACP_BACKEND_OPENCODE, "off")
+
+
+def test_without_the_unmasked_opt_in_sandbox_off_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _pin_host(monkeypatch, backend="namespace")
+    monkeypatch.delenv(gate.UNMASKED_HARNESSES_ENV, raising=False)
+    assert gate.sandbox_floor_refusal(ACP_BACKEND_OPENCODE, "off")
+
+
+def test_the_unmasked_opt_in_says_so_once_per_harness(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _pin_host(monkeypatch, backend="namespace")
+    monkeypatch.setenv(gate.UNMASKED_HARNESSES_ENV, ACP_BACKEND_OPENCODE)
+    monkeypatch.setattr(gate, "_unmasked_warned", set())
+    with caplog.at_level(logging.WARNING, logger=gate.__name__):
+        gate.enforce_sandbox_floor(ACP_BACKEND_OPENCODE, "off")
+        gate.enforce_sandbox_floor(ACP_BACKEND_OPENCODE, "off")
+    assert sum(gate.UNMASKED_HARNESSES_ENV in r.getMessage() for r in caplog.records) == 1
