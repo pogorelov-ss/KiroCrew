@@ -480,6 +480,24 @@ def _sits_under_any(path: str, roots: tuple) -> bool:
     return False
 
 
+#: Operator opt-in (localai patch, not upstream): a comma-separated list of enforced
+#: harnesses that may start while their credential mask is NOT applied. For a host
+#: whose agents are meant to hold root anyway (sudo, so ``agent.sandbox`` is "off"),
+#: where the mask hides nothing the agent could not read with sudo. The harness's
+#: own permission route (its gate extension, seeded settings or session config) is
+#: still verified and still refuses the session when it does not hold; only the
+#: credential-mask floor below is skipped, for the named harnesses only.
+UNMASKED_HARNESSES_ENV = "KIROCREW_ALLOW_UNMASKED_HARNESSES"
+
+_unmasked_warned: set[str] = set()
+
+
+def unmasked_opt_in(backend: str) -> bool:
+    """Whether the operator named *backend* in :data:`UNMASKED_HARNESSES_ENV`."""
+    raw = os.environ.get(UNMASKED_HARNESSES_ENV, "")
+    return backend in {name.strip() for name in raw.split(",") if name.strip()}
+
+
 def enforce_sandbox_floor(backend: str, mode: str) -> None:
     """Refuse an enforced adapter whose credential mask would never be applied.
 
@@ -514,6 +532,13 @@ def enforce_sandbox_floor(backend: str, mode: str) -> None:
     reason = sandbox_floor_refusal(backend, mode)
     if reason:
         raise ToolGateUnroutable(reason)
+    if is_enforced(backend) and unmasked_opt_in(backend) and backend not in _unmasked_warned:
+        _unmasked_warned.add(backend)
+        logger.warning(
+            "%s starts without its credential mask: named in %s (operator opt-in)",
+            label_for(backend),
+            UNMASKED_HARNESSES_ENV,
+        )
 
 
 def sandbox_floor_refusal(backend: str, mode: str) -> str:
@@ -527,6 +552,8 @@ def sandbox_floor_refusal(backend: str, mode: str) -> str:
     probe for a sandbox backend.
     """
     if not is_enforced(backend):
+        return ""
+    if unmasked_opt_in(backend):
         return ""
     # Local import for the same reason as the mask builder: this is a leaf that
     # ``acp/client.py`` imports at import time.
@@ -1441,6 +1468,7 @@ __all__ = [
     "ENFORCED_ROUTINGS",
     "HARNESS_SANDBOX_FLOORS",
     "UNENFORCED_CONTROLS",
+    "UNMASKED_HARNESSES_ENV",
     "WINDOWS_MASK_STATE_FOLDERS",
     "WINDOWS_MASK_UNHIDDEN_LEAVES",
     "ToolGateUnroutable",
@@ -1461,6 +1489,7 @@ __all__ = [
     "sandbox_floor_refusal",
     "seeded_setting_issue",
     "session_config_issue",
+    "unmasked_opt_in",
     "windows_mask_expose_files",
     "windows_mask_hidden",
     "windows_mask_other_state",
